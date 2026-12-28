@@ -11,7 +11,7 @@ namespace Dreamine.MVVM.Core
     /// </summary>
     public static class DreamineAutoRegistrar
     {
-        private static readonly AutoRegistrationService Service = new(
+        private static readonly AutoRegistrationService Service = new AutoRegistrationService(
             new AssemblyTypeScanner(),
             new NamingConventionAutoRegistrationFilter());
 

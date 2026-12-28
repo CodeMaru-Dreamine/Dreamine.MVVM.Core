@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+
 namespace Dreamine.MVVM.Core.DependencyInjection
 {
     /// <summary>
@@ -5,7 +8,7 @@ namespace Dreamine.MVVM.Core.DependencyInjection
     /// </summary>
     internal sealed class ResolutionContext
     {
-        private readonly HashSet<Type> _resolvingTypes = new();
+        private readonly HashSet<Type> _resolvingTypes = new HashSet<Type>();
 
         public bool TryEnter(Type implementationType)
         {

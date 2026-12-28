@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using Dreamine.MVVM.Interfaces.DependencyInjection;
 
@@ -10,11 +12,11 @@ namespace Dreamine.MVVM.Core.DependencyInjection
     /// </summary>
     public sealed class DreamineContainer : IServiceContainer, IDisposable
     {
-        private readonly Dictionary<Type, ServiceDescriptor> _descriptors = new();
-        private readonly Dictionary<Type, object> _singletonInstances = new();
-        private readonly AsyncLocal<ResolutionContext?> _currentResolutionContext = new();
+        private readonly Dictionary<Type, ServiceDescriptor> _descriptors = new Dictionary<Type, ServiceDescriptor>();
+        private readonly Dictionary<Type, object> _singletonInstances = new Dictionary<Type, object>();
+        private readonly AsyncLocal<ResolutionContext?> _currentResolutionContext = new AsyncLocal<ResolutionContext?>();
         private readonly IObjectActivator _objectActivator;
-        private readonly object _syncRoot = new();
+        private readonly object _syncRoot = new object();
         private bool _disposed;
 
         /// <summary>
@@ -59,6 +61,7 @@ namespace Dreamine.MVVM.Core.DependencyInjection
 
             lock (_syncRoot)
             {
+                ThrowIfDisposed();
                 _descriptors[serviceType] = new ServiceDescriptor(
                     serviceType,
                     implementationType,
@@ -86,6 +89,7 @@ namespace Dreamine.MVVM.Core.DependencyInjection
 
             lock (_syncRoot)
             {
+                ThrowIfDisposed();
                 _descriptors[serviceType] = new ServiceDescriptor(
                     serviceType,
                     implementationType: null,
@@ -113,6 +117,7 @@ namespace Dreamine.MVVM.Core.DependencyInjection
 
             lock (_syncRoot)
             {
+                ThrowIfDisposed();
                 _descriptors[serviceType] = new ServiceDescriptor(
                     serviceType,
                     instance.GetType(),
@@ -148,6 +153,7 @@ namespace Dreamine.MVVM.Core.DependencyInjection
 
             lock (_syncRoot)
             {
+                ThrowIfDisposed();
                 _descriptors[serviceType] = new ServiceDescriptor(
                     serviceType,
                     implementationType,
@@ -234,6 +240,7 @@ namespace Dreamine.MVVM.Core.DependencyInjection
             {
                 lock (_syncRoot)
                 {
+                    ThrowIfDisposed();
                     return ResolveCore(serviceType);
                 }
             }
@@ -244,6 +251,11 @@ namespace Dreamine.MVVM.Core.DependencyInjection
                     _currentResolutionContext.Value = null;
                 }
             }
+        }
+
+        private void ThrowIfDisposed()
+        {
+            if (_disposed) throw new ObjectDisposedException(nameof(DreamineContainer));
         }
 
         private object ResolveCore(Type serviceType)
@@ -264,12 +276,12 @@ namespace Dreamine.MVVM.Core.DependencyInjection
                     $"Service [{serviceType.FullName}] is not registered.");
             }
 
-            if (descriptor.Factory is not null)
+            if (!(descriptor.Factory is null))
             {
                 return descriptor.Factory();
             }
 
-            if (descriptor.Instance is not null)
+            if (!(descriptor.Instance is null))
             {
                 return descriptor.Instance;
             }
@@ -284,6 +296,15 @@ namespace Dreamine.MVVM.Core.DependencyInjection
 
             if (descriptor.Lifetime == ServiceLifetime.Singleton)
             {
+                // Monitor locks allow a constructor to shut down this registry on the same thread.
+                if (_disposed)
+                {
+                    var closed = new ObjectDisposedException(nameof(DreamineContainer));
+                    try { (instance as IDisposable)?.Dispose(); }
+                    catch (Exception cleanup) { throw new AggregateException(closed, cleanup); }
+                    throw closed;
+                }
+
                 _singletonInstances[serviceType] = instance;
             }
 
@@ -310,9 +331,11 @@ namespace Dreamine.MVVM.Core.DependencyInjection
         }
 
         /// <summary>
-        /// Disposes all singleton instances that implement <see cref="IDisposable"/>,
-        /// then clears all registrations.
+        /// Clears registrations and releases each distinct disposable singleton once, including
+        /// instances transferred with RegisterSingleton. Transient values remain caller-owned.
         /// </summary>
+        /// <remarks>All releases are attempted. A single exception preserves its original stack.</remarks>
+        /// <exception cref="AggregateException">Several singleton shutdown operations failed.</exception>
         public void Dispose()
         {
             List<object> toDispose;
@@ -330,13 +353,30 @@ namespace Dreamine.MVVM.Core.DependencyInjection
                 _descriptors.Clear();
             }
 
+            var released = new HashSet<IDisposable>(new InstanceIdentity());
+            List<Exception>? errors = null;
             foreach (object instance in toDispose)
             {
-                if (instance is IDisposable disposable)
+                // One singleton may be registered as both a contract and a concrete type.
+                if (instance is IDisposable disposable && released.Add(disposable))
                 {
-                    disposable.Dispose();
+                    try { disposable.Dispose(); }
+                    catch (Exception failure) { (errors ??= new List<Exception>()).Add(failure); }
                 }
             }
+
+            if (errors == null) return;
+            if (errors.Count == 1) ExceptionDispatchInfo.Capture(errors[0]).Throw();
+            throw new AggregateException(errors);
+        }
+
+        private sealed class InstanceIdentity : IEqualityComparer<IDisposable>
+        {
+            /// <summary>Compares service identity independently of application value equality.</summary>
+            public bool Equals(IDisposable? first, IDisposable? second) => ReferenceEquals(first, second);
+
+            /// <summary>Returns an identity hash that does not call a disposed object's implementation.</summary>
+            public int GetHashCode(IDisposable instance) => RuntimeHelpers.GetHashCode(instance);
         }
 
         private static bool CanCreateUnregisteredConcreteType(Type type)

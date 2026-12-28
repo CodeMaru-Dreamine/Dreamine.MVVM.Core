@@ -56,7 +56,8 @@ namespace Dreamine.MVVM.Core.AutoRegistration
         private static bool HasExplicitDreamineRegistrationAttribute(Type type)
         {
             return type.GetCustomAttributes(inherit: false)
-                .Any(attribute => attribute.GetType().Name is "DreamineRegisterAttribute" or "DreamineAutoRegisterAttribute");
+                .Any(attribute => attribute.GetType().Name == "DreamineRegisterAttribute" ||
+                                  attribute.GetType().Name == "DreamineAutoRegisterAttribute");
         }
     }
 }

@@ -48,7 +48,7 @@ namespace Dreamine.MVVM.Core.AutoRegistration
             }
             catch (ReflectionTypeLoadException ex)
             {
-                return ex.Types.Where(type => type is not null)!;
+                return ex.Types.Where(type => !(type is null))!;
             }
         }
     }

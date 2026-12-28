@@ -4,14 +4,15 @@
 \details Dreamine 기본 서비스 컨테이너, 객체 생성, 서비스 수명 관리, 규칙 기반 자동 등록 인프라를 제공합니다.
 \author Dreamine Core Team
 \date 2026-04-29
-\version 1.0.10
+\version 1.1.0
 -->
 
 # Dreamine.MVVM.Core
 
 [![CI](https://github.com/CodeMaru-Dreamine/Dreamine.MVVM.Core/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeMaru-Dreamine/Dreamine.MVVM.Core/actions/workflows/ci.yml) [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=CodeMaru-Dreamine_Dreamine.MVVM.Core&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=CodeMaru-Dreamine_Dreamine.MVVM.Core) [![Security](https://sonarcloud.io/api/project_badges/measure?project=CodeMaru-Dreamine_Dreamine.MVVM.Core&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=CodeMaru-Dreamine_Dreamine.MVVM.Core) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=CodeMaru-Dreamine_Dreamine.MVVM.Core&metric=coverage)](https://sonarcloud.io/summary/new_code?id=CodeMaru-Dreamine_Dreamine.MVVM.Core)<br>
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![.NET](https://img.shields.io/badge/.NET-8-512BD4)](https://dotnet.microsoft.com/) [![Visual Studio](https://img.shields.io/badge/Visual%20Studio-2022%20%7C%202026-5C2D91)](https://visualstudio.microsoft.com/)<br>
-[![NuGet](https://img.shields.io/nuget/v/Dreamine.MVVM.Core.svg?label=nuget)](https://www.nuget.org/packages/Dreamine.MVVM.Core/) [![Downloads](https://img.shields.io/nuget/dt/Dreamine.MVVM.Core.svg?label=downloads)](https://www.nuget.org/packages/Dreamine.MVVM.Core/) [![Docs](https://img.shields.io/badge/Docs-dreamine.kr-2496ED)](https://dreamine.kr/) [![Guide](https://img.shields.io/badge/Guide-dreamine.kr-2496ED)](https://dreamine.kr/) [![Playground](https://img.shields.io/badge/Playground-dreamine.kr-6F42C1)](https://dreamine.kr/) [![Book](https://img.shields.io/badge/Book-Practical%20MVVM%20Architecture-black)](https://dreamine.kr/)
+[![NuGet](https://img.shields.io/nuget/v/Dreamine.MVVM.Core.svg?label=nuget)](https://www.nuget.org/packages/Dreamine.MVVM.Core/) [![Downloads](https://img.shields.io/nuget/dt/Dreamine.MVVM.Core.svg?label=downloads)](https://www.nuget.org/packages/Dreamine.MVVM.Core/) [![Docs](https://img.shields.io/badge/Docs-dreamine.kr-2496ED)](https://dreamine.kr/libraries) [![Guide](https://img.shields.io/badge/Guide-dreamine.kr-2496ED)](https://dreamine.kr/guide) [![Playground](https://img.shields.io/badge/Playground-dreamine.kr-6F42C1)](https://dreamine.kr/playground) [![Book](https://img.shields.io/badge/%EB%8F%84%EC%84%9C-%EB%AC%B4%EB%84%88%EC%A7%80%EC%A7%80_%EC%95%8A%EB%8A%94_%EA%B5%AC%EC%A1%B0%EB%A5%BC_%EB%A7%8C%EB%93%9C%EB%8A%94_%EB%B2%95-black)](https://bookk.co.kr/bookStore/69c0f1b41461ec1ae849a0f6)
+![.NET Standard 2.1](https://img.shields.io/badge/.NET%20Standard-2.1-512BD4.svg)
 
 **Dreamine.MVVM.Core**는 Dreamine MVVM 프레임워크의 경량 런타임 인프라 구현 모듈입니다.
 
@@ -22,6 +23,49 @@
 [➡️ English Version](./README.md)
 
 ---
+
+## 1.1.0 설치 및 빠른 시작
+
+이 브랜치의 대상은 net8.0 + netstandard2.1입니다. .NET Standard 대상은 C# 8로 빌드합니다. SDK 9와 10의 앱은 호환되는 .NET 8 자산을 사용합니다.
+
+패키지 원본에서 아래 버전이 제공되는지 먼저 확인하세요. 공개 전에는 해당 버전을 포함한 로컬 피드를 사용합니다. 공개 버전은 상단 NuGet 배지에서 확인할 수 있습니다.
+
+```sh
+dotnet add package Dreamine.MVVM.Core --version 1.1.0
+```
+
+### 예제
+
+```csharp
+using Dreamine.MVVM.Core.DependencyInjection;
+
+internal static class Startup
+{
+    internal static bool Check()
+    {
+        using var services = new DreamineContainer();
+        var state = new object();
+        services.RegisterSingleton(state);
+        return ReferenceEquals(state, services.Resolve<object>());
+    }
+}
+```
+
+```mermaid
+flowchart LR
+    App --> Core --> Locators --> Interfaces
+    Core --> Attributes
+```
+
+### 업그레이드와 변경 사항
+
+종료 시 캐시한 싱글턴은 참조별로 한 번 해제합니다. 명시적으로 등록한 인스턴스도 포함합니다. 종료된 컨테이너는 등록과 생성을 거부합니다. 일시 객체는 호출자가 정리합니다. 정적 파사드는 새 컨테이너로 교체한 후 이전 컨테이너를 정리합니다.
+
+기존 공개 멤버를 제거하지 않았습니다. 이전 버전에서 올릴 때 아래 사항을 확인하세요.
+
+### 문제 해결
+
+종료 후 새 컨테이너를 사용하세요. 정리 중 여러 오류가 발생하면 AggregateException으로 받습니다. 빌린 객체를 해제 대상 싱글턴으로 등록하지 마세요. Locators 1.1.0 이상이 필요합니다.
 
 ## 이 라이브러리가 제공하는 것
 
@@ -130,7 +174,7 @@ Dreamine.MVVM.Core
 
 ## 요구사항
 
-- **.NET**: `net8.0`
+- `net8.0` · `netstandard2.1`
 
 ---
 

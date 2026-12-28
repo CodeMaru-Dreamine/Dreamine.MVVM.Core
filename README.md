@@ -59,7 +59,9 @@ flowchart LR
 
 ### Upgrade and release notes
 
-Shutdown visits each cached singleton once by reference, including explicitly registered instances. Closing a registry stops new registrations and resolutions. The caller owns transient results. The static facade publishes a fresh registry before resetting its predecessor.
+Shutdown releases each owned disposable singleton once by reference, including explicitly registered instances. Closing a registry stops new registrations and resolutions. The caller owns transient results. The static facade publishes a fresh registry before resetting its predecessor.
+
+Replacing a registration changes future lookups. Existing consumers can keep using the previous instance. The container keeps each owned disposable singleton until shutdown, even after its last key is replaced. For services replaced on every screen, use a short-lived container or a caller-owned transient and end its lifetime with the screen.
 
 No public member was removed. Check the following when migrating.
 

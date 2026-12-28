@@ -14,6 +14,8 @@ namespace Dreamine.MVVM.Core.DependencyInjection
     {
         private readonly Dictionary<Type, ServiceDescriptor> _descriptors = new Dictionary<Type, ServiceDescriptor>();
         private readonly Dictionary<Type, object> _singletonInstances = new Dictionary<Type, object>();
+        // Registration keys can change while an existing consumer still holds a singleton.
+        private HashSet<IDisposable>? _ownedSingletons;
         private readonly AsyncLocal<ResolutionContext?> _currentResolutionContext = new AsyncLocal<ResolutionContext?>();
         private readonly IObjectActivator _objectActivator;
         private readonly object _syncRoot = new object();
@@ -125,7 +127,7 @@ namespace Dreamine.MVVM.Core.DependencyInjection
                     instance,
                     lifetime: ServiceLifetime.Singleton);
 
-                _singletonInstances[serviceType] = instance;
+                CacheSingleton(serviceType, instance);
             }
         }
 
@@ -305,10 +307,20 @@ namespace Dreamine.MVVM.Core.DependencyInjection
                     throw closed;
                 }
 
-                _singletonInstances[serviceType] = instance;
+                CacheSingleton(serviceType, instance);
             }
 
             return instance;
+        }
+
+        private void CacheSingleton(Type serviceType, object instance)
+        {
+            _singletonInstances[serviceType] = instance;
+            if (instance is IDisposable disposable)
+            {
+                _ownedSingletons ??= new HashSet<IDisposable>(new InstanceIdentity());
+                _ownedSingletons.Add(disposable);
+            }
         }
 
         private object CreateConcrete(Type implementationType)
@@ -332,13 +344,14 @@ namespace Dreamine.MVVM.Core.DependencyInjection
 
         /// <summary>
         /// Clears registrations and releases each distinct disposable singleton once, including
-        /// instances transferred with RegisterSingleton. Transient values remain caller-owned.
+        /// instances transferred with RegisterSingleton and services replaced before shutdown.
+        /// Transient values remain caller-owned.
         /// </summary>
         /// <remarks>All releases are attempted. A single exception preserves its original stack.</remarks>
         /// <exception cref="AggregateException">Several singleton shutdown operations failed.</exception>
         public void Dispose()
         {
-            List<object> toDispose;
+            HashSet<IDisposable>? toDispose;
 
             lock (_syncRoot)
             {
@@ -348,21 +361,19 @@ namespace Dreamine.MVVM.Core.DependencyInjection
                 }
 
                 _disposed = true;
-                toDispose = new List<object>(_singletonInstances.Values);
+                toDispose = _ownedSingletons;
+                _ownedSingletons = null;
                 _singletonInstances.Clear();
                 _descriptors.Clear();
             }
 
-            var released = new HashSet<IDisposable>(new InstanceIdentity());
+            if (toDispose is null) return;
+
             List<Exception>? errors = null;
-            foreach (object instance in toDispose)
+            foreach (IDisposable disposable in toDispose)
             {
-                // One singleton may be registered as both a contract and a concrete type.
-                if (instance is IDisposable disposable && released.Add(disposable))
-                {
-                    try { disposable.Dispose(); }
-                    catch (Exception failure) { (errors ??= new List<Exception>()).Add(failure); }
-                }
+                try { disposable.Dispose(); }
+                catch (Exception failure) { (errors ??= new List<Exception>()).Add(failure); }
             }
 
             if (errors == null) return;

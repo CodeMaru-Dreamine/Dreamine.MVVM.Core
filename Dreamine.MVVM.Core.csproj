@@ -1,12 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFramework>net8.0</TargetFramework>
-		<ImplicitUsings>enable</ImplicitUsings>
+		<TargetFrameworks>net8.0;netstandard2.1</TargetFrameworks>
+		<LangVersion Condition="'$(TargetFramework)' == 'netstandard2.1'">8.0</LangVersion>
+		<ImplicitUsings>disable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 
 		<PackageId>Dreamine.MVVM.Core</PackageId>
-		<Version>1.0.13</Version>
+		<Version>1.1.0</Version>
+		<AssemblyVersion>1.0.13.0</AssemblyVersion>
+		<FileVersion>1.1.0.0</FileVersion>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<PublishRepositoryUrl>true</PublishRepositoryUrl>
+		<Deterministic>true</Deterministic>
+		<IncludeSymbols>true</IncludeSymbols>
+		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
 		<Authors>Dreamine Core Team</Authors>
 		<Company>Dreamine</Company>
 		<Description>Core runtime package for Dreamine MVVM, including base ViewModel types, notification support, and foundational services.</Description>

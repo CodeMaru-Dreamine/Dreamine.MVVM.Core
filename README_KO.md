@@ -4,14 +4,15 @@
 \details Dreamine 기본 서비스 컨테이너, 객체 생성, 서비스 수명 관리, 규칙 기반 자동 등록 인프라를 제공합니다.
 \author Dreamine Core Team
 \date 2026-04-29
-\version 1.0.10
+\version 1.1.0
 -->
 
 # Dreamine.MVVM.Core
 
 [![CI](https://github.com/CodeMaru-Dreamine/Dreamine.MVVM.Core/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeMaru-Dreamine/Dreamine.MVVM.Core/actions/workflows/ci.yml) [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=CodeMaru-Dreamine_Dreamine.MVVM.Core&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=CodeMaru-Dreamine_Dreamine.MVVM.Core) [![Security](https://sonarcloud.io/api/project_badges/measure?project=CodeMaru-Dreamine_Dreamine.MVVM.Core&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=CodeMaru-Dreamine_Dreamine.MVVM.Core) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=CodeMaru-Dreamine_Dreamine.MVVM.Core&metric=coverage)](https://sonarcloud.io/summary/new_code?id=CodeMaru-Dreamine_Dreamine.MVVM.Core)<br>
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![.NET](https://img.shields.io/badge/.NET-8-512BD4)](https://dotnet.microsoft.com/) [![Visual Studio](https://img.shields.io/badge/Visual%20Studio-2022%20%7C%202026-5C2D91)](https://visualstudio.microsoft.com/)<br>
-[![NuGet](https://img.shields.io/nuget/v/Dreamine.MVVM.Core.svg?label=nuget)](https://www.nuget.org/packages/Dreamine.MVVM.Core/) [![Downloads](https://img.shields.io/nuget/dt/Dreamine.MVVM.Core.svg?label=downloads)](https://www.nuget.org/packages/Dreamine.MVVM.Core/) [![Docs](https://img.shields.io/badge/Docs-dreamine.kr-2496ED)](https://dreamine.kr/) [![Guide](https://img.shields.io/badge/Guide-dreamine.kr-2496ED)](https://dreamine.kr/) [![Playground](https://img.shields.io/badge/Playground-dreamine.kr-6F42C1)](https://dreamine.kr/) [![Book](https://img.shields.io/badge/Book-Practical%20MVVM%20Architecture-black)](https://dreamine.kr/)
+[![NuGet](https://img.shields.io/nuget/v/Dreamine.MVVM.Core.svg?label=nuget)](https://www.nuget.org/packages/Dreamine.MVVM.Core/) [![Downloads](https://img.shields.io/nuget/dt/Dreamine.MVVM.Core.svg?label=downloads)](https://www.nuget.org/packages/Dreamine.MVVM.Core/) [![Docs](https://img.shields.io/badge/Docs-dreamine.kr-2496ED)](https://dreamine.kr/libraries) [![Guide](https://img.shields.io/badge/Guide-dreamine.kr-2496ED)](https://dreamine.kr/guide) [![Playground](https://img.shields.io/badge/Playground-dreamine.kr-6F42C1)](https://dreamine.kr/playground) [![Book](https://img.shields.io/badge/%EB%8F%84%EC%84%9C-%EB%AC%B4%EB%84%88%EC%A7%80%EC%A7%80_%EC%95%8A%EB%8A%94_%EA%B5%AC%EC%A1%B0%EB%A5%BC_%EB%A7%8C%EB%93%9C%EB%8A%94_%EB%B2%95-black)](https://bookk.co.kr/bookStore/69c0f1b41461ec1ae849a0f6)
+![.NET Standard 2.1](https://img.shields.io/badge/.NET%20Standard-2.1-512BD4.svg)
 
 **Dreamine.MVVM.Core**는 Dreamine MVVM 프레임워크의 경량 런타임 인프라 구현 모듈입니다.
 
@@ -22,6 +23,51 @@
 [➡️ English Version](./README.md)
 
 ---
+
+## 1.1.0 설치 및 빠른 시작
+
+이 브랜치의 대상은 net8.0 + netstandard2.1입니다. .NET Standard 대상은 C# 8로 빌드합니다. SDK 9와 10의 앱은 호환되는 .NET 8 자산을 사용합니다.
+
+패키지 원본에서 아래 버전이 제공되는지 먼저 확인하세요. 공개 전에는 해당 버전을 포함한 로컬 피드를 사용합니다. 공개 버전은 상단 NuGet 배지에서 확인할 수 있습니다.
+
+```sh
+dotnet add package Dreamine.MVVM.Core --version 1.1.0
+```
+
+### 예제
+
+```csharp
+using Dreamine.MVVM.Core.DependencyInjection;
+
+internal static class Startup
+{
+    internal static bool Check()
+    {
+        using var services = new DreamineContainer();
+        var state = new object();
+        services.RegisterSingleton(state);
+        return ReferenceEquals(state, services.Resolve<object>());
+    }
+}
+```
+
+```mermaid
+flowchart LR
+    App --> Core --> Locators --> Interfaces
+    Core --> Attributes
+```
+
+### 업그레이드와 변경 사항
+
+종료 시 소유한 싱글턴 중 IDisposable을 구현한 객체를 참조별로 한 번 해제합니다. 명시적으로 등록한 인스턴스도 포함합니다. 종료된 컨테이너는 등록과 생성을 거부합니다. 일시 객체는 호출자가 정리합니다. `DMContainer.Reset()`은 새 기본 컨테이너를 먼저 연결하고 이전 컨테이너가 IDisposable을 구현하면 해제합니다. `SetContainer`는 활성 참조만 교체합니다. 이전 컨테이너의 수명은 호스트가 관리합니다.
+
+같은 키에 다시 등록하면 이후 조회부터 새 서비스를 사용합니다. 기존 소비자가 이전 객체를 계속 사용할 수 있도록 컨테이너는 마지막 키가 교체된 뒤에도 소유한 IDisposable 싱글턴을 종료 시까지 보관합니다. 화면마다 새 서비스를 쓴다면 화면 수명에 맞춘 별도 컨테이너 또는 호출자가 종료하는 일시 객체를 사용하세요.
+
+기존 공개 멤버를 제거하지 않았습니다. 이전 버전에서 올릴 때 아래 사항을 확인하세요.
+
+### 문제 해결
+
+종료 후 새 컨테이너를 사용하세요. 정리 중 여러 오류가 발생하면 AggregateException으로 받습니다. 빌린 객체를 해제 대상 싱글턴으로 등록하지 마세요. Locators 1.1.0 이상이 필요합니다.
 
 ## 이 라이브러리가 제공하는 것
 
@@ -74,8 +120,8 @@ Dreamine.MVVM.Core는 명시적인 서비스 수명 정책을 사용합니다.
 | `RegisterSingleton<TImplementation>()` | Singleton | 최초 해석 시 한 번 생성하고 캐싱합니다. |
 | `RegisterSingleton<TService, TImplementation>()` | Singleton | 추상화와 구현체를 싱글턴으로 매핑합니다. |
 | `AutoRegisterAll(Assembly)` | 자동 등록 대상 Singleton | Dreamine 자동 등록 동작을 유지합니다. |
-| `DMContainer.Reset()` | 정적 Facade 초기화 | 전역 Container를 빈 `DreamineContainer`로 교체합니다. |
-| `DMContainer.SetContainer(IServiceContainer)` | 정적 Facade 교체 | 테스트 또는 Host가 격리된 Container를 제공할 수 있습니다. |
+| `DMContainer.Reset()` | 정적 Facade 초기화 | 새 기본 컨테이너를 연결한 후 이전 컨테이너가 IDisposable을 구현하면 해제합니다. |
+| `DMContainer.SetContainer(IServiceContainer)` | 정적 Facade 교체 | 활성 컨테이너를 교체합니다. 이전 객체를 복원하거나 모두 사용한 후 소유자가 해제합니다. |
 
 > 중요: 자동 등록된 타입은 기본적으로 Singleton으로 등록됩니다. 따라서 자동 발견된 ViewModel, Model, Event, Manager는 애플리케이션이 별도 수명으로 명시 등록하지 않는 한 반복 해석 시 동일 인스턴스를 유지합니다.
 
@@ -130,7 +176,7 @@ Dreamine.MVVM.Core
 
 ## 요구사항
 
-- **.NET**: `net8.0`
+- `net8.0` · `netstandard2.1`
 
 ---
 
@@ -200,8 +246,32 @@ DMContainer.Reset();
 
 ### 정적 Facade Container 교체
 
+프로세스 전체의 정적 파사드는 호스트가 독점할 수 있을 때만 교체하세요. 아래 예제는 해석에 실패해도 기존 컨테이너를 복원한 뒤 지역 컨테이너를 해제합니다. 병렬 테스트에서는 전역 교체를 피하고 지역 인스턴스를 직접 사용하세요.
+
 ```csharp
-DMContainer.SetContainer(new DreamineContainer());
+using Dreamine.MVVM.Core;
+using Dreamine.MVVM.Core.DependencyInjection;
+using Dreamine.MVVM.Interfaces.DependencyInjection;
+
+internal static class IsolatedHost
+{
+    internal static bool Check()
+    {
+        var previous = (IServiceContainer)DMContainer.GetResolver();
+        using var local = new DreamineContainer();
+        DMContainer.SetContainer(local);
+        try
+        {
+            var state = new object();
+            DMContainer.RegisterSingleton(state);
+            return ReferenceEquals(state, DMContainer.Resolve<object>());
+        }
+        finally
+        {
+            DMContainer.SetContainer(previous);
+        }
+    }
+}
 ```
 
 ---

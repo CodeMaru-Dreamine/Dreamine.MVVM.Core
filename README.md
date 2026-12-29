@@ -4,14 +4,15 @@
 \details Provides the default Dreamine service container, object activation, service lifetime handling, and convention-based auto-registration infrastructure.
 \author Dreamine Core Team
 \date 2026-04-29
-\version 1.0.10
+\version 1.1.0
 -->
 
 # Dreamine.MVVM.Core
 
 [![CI](https://github.com/CodeMaru-Dreamine/Dreamine.MVVM.Core/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeMaru-Dreamine/Dreamine.MVVM.Core/actions/workflows/ci.yml) [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=CodeMaru-Dreamine_Dreamine.MVVM.Core&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=CodeMaru-Dreamine_Dreamine.MVVM.Core) [![Security](https://sonarcloud.io/api/project_badges/measure?project=CodeMaru-Dreamine_Dreamine.MVVM.Core&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=CodeMaru-Dreamine_Dreamine.MVVM.Core) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=CodeMaru-Dreamine_Dreamine.MVVM.Core&metric=coverage)](https://sonarcloud.io/summary/new_code?id=CodeMaru-Dreamine_Dreamine.MVVM.Core)<br>
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![.NET](https://img.shields.io/badge/.NET-8-512BD4)](https://dotnet.microsoft.com/) [![Visual Studio](https://img.shields.io/badge/Visual%20Studio-2022%20%7C%202026-5C2D91)](https://visualstudio.microsoft.com/)<br>
-[![NuGet](https://img.shields.io/nuget/v/Dreamine.MVVM.Core.svg?label=nuget)](https://www.nuget.org/packages/Dreamine.MVVM.Core/) [![Downloads](https://img.shields.io/nuget/dt/Dreamine.MVVM.Core.svg?label=downloads)](https://www.nuget.org/packages/Dreamine.MVVM.Core/) [![Docs](https://img.shields.io/badge/Docs-dreamine.kr-2496ED)](https://dreamine.kr/) [![Guide](https://img.shields.io/badge/Guide-dreamine.kr-2496ED)](https://dreamine.kr/) [![Playground](https://img.shields.io/badge/Playground-dreamine.kr-6F42C1)](https://dreamine.kr/) [![Book](https://img.shields.io/badge/Book-Practical%20MVVM%20Architecture-black)](https://dreamine.kr/)
+[![NuGet](https://img.shields.io/nuget/v/Dreamine.MVVM.Core.svg?label=nuget)](https://www.nuget.org/packages/Dreamine.MVVM.Core/) [![Downloads](https://img.shields.io/nuget/dt/Dreamine.MVVM.Core.svg?label=downloads)](https://www.nuget.org/packages/Dreamine.MVVM.Core/) [![Docs](https://img.shields.io/badge/Docs-dreamine.kr-2496ED)](https://dreamine.kr/libraries?lang=en) [![Guide](https://img.shields.io/badge/Guide-dreamine.kr-2496ED)](https://dreamine.kr/guide?lang=en) [![Playground](https://img.shields.io/badge/Playground-dreamine.kr-6F42C1)](https://dreamine.kr/playground?lang=en) [![Book](https://img.shields.io/badge/Book-MVVM%20Architecture-black)](https://bookk.co.kr/bookStore/69c0f1b41461ec1ae849a0f6)
+![.NET Standard 2.1](https://img.shields.io/badge/.NET%20Standard-2.1-512BD4.svg)
 
 **Dreamine.MVVM.Core** is the lightweight runtime infrastructure module of the Dreamine MVVM framework.
 
@@ -22,6 +23,51 @@ This package is intentionally focused on runtime infrastructure. It must remain 
 [➡️ 한국어 문서 보기](./README_KO.md)
 
 ---
+
+## Install 1.1.0 and try it
+
+This branch targets net8.0 + netstandard2.1. Build the .NET Standard target with C# 8. SDK 9 and 10 applications consume the compatible .NET 8 asset.
+
+Check that your configured source contains the version below. Before publication, use a local feed containing the build. The NuGet badge links to the published versions.
+
+```sh
+dotnet add package Dreamine.MVVM.Core --version 1.1.0
+```
+
+### Example
+
+```csharp
+using Dreamine.MVVM.Core.DependencyInjection;
+
+internal static class Startup
+{
+    internal static bool Check()
+    {
+        using var services = new DreamineContainer();
+        var state = new object();
+        services.RegisterSingleton(state);
+        return ReferenceEquals(state, services.Resolve<object>());
+    }
+}
+```
+
+```mermaid
+flowchart LR
+    App --> Core --> Locators --> Interfaces
+    Core --> Attributes
+```
+
+### Upgrade and release notes
+
+Shutdown releases each owned disposable singleton once by reference, including explicitly registered instances. Closing a registry stops new registrations and resolutions. The caller owns transient results. Use `DMContainer.Reset()` to install a fresh default and then dispose the previous container if it implements IDisposable. `SetContainer` only changes the active reference. The host owns the lifetime of the displaced container.
+
+Replacing a registration changes future lookups. Existing consumers can keep using the previous instance. The container keeps each owned disposable singleton until shutdown, even after its last key is replaced. For services replaced on every screen, use a short-lived container or a caller-owned transient and end its lifetime with the screen.
+
+No public member was removed. Check the following when migrating.
+
+### Troubleshooting
+
+Use a fresh container after shutdown. Multiple cleanup errors are reported as an AggregateException. Do not register a borrowed disposable as an owned singleton. Locators 1.1.0 or later is required.
 
 ## What this library provides
 
@@ -74,8 +120,8 @@ Dreamine.MVVM.Core uses explicit lifetime behavior.
 | `RegisterSingleton<TImplementation>()` | Singleton | Creates and caches one instance on first resolve. |
 | `RegisterSingleton<TService, TImplementation>()` | Singleton | Abstraction-to-implementation singleton mapping. |
 | `AutoRegisterAll(Assembly)` | Singleton for matched types | Preserves Dreamine auto-registration behavior. |
-| `DMContainer.Reset()` | Static facade reset | Replaces the global container with an empty `DreamineContainer`. |
-| `DMContainer.SetContainer(IServiceContainer)` | Static facade replacement | Allows tests or hosts to provide an isolated container. |
+| `DMContainer.Reset()` | Static facade reset | Installs a new default and then disposes the previous container when supported. |
+| `DMContainer.SetContainer(IServiceContainer)` | Static facade replacement | Changes the active container. Keep the previous one for restoration or release it when all users have finished. |
 
 > Important: auto-registered types are registered as singleton services by default. This keeps automatically discovered ViewModels, Models, Events, and Managers stable across repeated resolution unless the application explicitly registers another lifetime.
 
@@ -130,7 +176,7 @@ Dreamine.MVVM.Core
 
 ## Requirements
 
-- **.NET**: `net8.0`
+- `net8.0` · `netstandard2.1`
 
 ---
 
@@ -200,8 +246,32 @@ DMContainer.Reset();
 
 ### Replace the static facade container
 
+Only swap the process-wide facade while your host has exclusive access. The example restores the previous container even if resolution fails. The local container is disposed after the restoration. Prefer a local instance without a global swap for concurrent tests.
+
 ```csharp
-DMContainer.SetContainer(new DreamineContainer());
+using Dreamine.MVVM.Core;
+using Dreamine.MVVM.Core.DependencyInjection;
+using Dreamine.MVVM.Interfaces.DependencyInjection;
+
+internal static class IsolatedHost
+{
+    internal static bool Check()
+    {
+        var previous = (IServiceContainer)DMContainer.GetResolver();
+        using var local = new DreamineContainer();
+        DMContainer.SetContainer(local);
+        try
+        {
+            var state = new object();
+            DMContainer.RegisterSingleton(state);
+            return ReferenceEquals(state, DMContainer.Resolve<object>());
+        }
+        finally
+        {
+            DMContainer.SetContainer(previous);
+        }
+    }
+}
 ```
 
 ---

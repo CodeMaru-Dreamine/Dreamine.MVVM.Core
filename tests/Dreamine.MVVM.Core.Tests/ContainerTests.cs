@@ -160,13 +160,22 @@ public sealed class ContainerTests
         using var replacement = new DreamineContainer();
         replacement.RegisterSingleton<IClock>(new AlternateClock());
 
-        DMContainer.SetContainer(replacement);
+        var previous = Assert.IsType<Dreamine.MVVM.Interfaces.DependencyInjection.IServiceContainer>(
+            DMContainer.GetResolver(), exactMatch: false);
+        try
+        {
+            DMContainer.SetContainer(replacement);
 
-        Assert.Same(replacement, DMContainer.GetResolver());
-        Assert.IsType<AlternateClock>(DMContainer.Resolve<IClock>());
-        Assert.Throws<ArgumentNullException>(() => DMContainer.SetContainer(null!));
-        Assert.Throws<ArgumentNullException>(() => DMContainer.Resolve(null!));
-        Assert.Throws<ArgumentNullException>(() => DMContainer.IsRegistered(null!));
+            Assert.Same(replacement, DMContainer.GetResolver());
+            Assert.IsType<AlternateClock>(DMContainer.Resolve<IClock>());
+            Assert.Throws<ArgumentNullException>("container", () => DMContainer.SetContainer(null!));
+            Assert.Throws<ArgumentNullException>("type", () => DMContainer.Resolve(null!));
+            Assert.Throws<ArgumentNullException>("serviceType", () => DMContainer.IsRegistered(null!));
+        }
+        finally
+        {
+            DMContainer.SetContainer(previous);
+        }
     }
 
     [Fact]

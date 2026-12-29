@@ -10,7 +10,7 @@ namespace Dreamine.MVVM.Core
     /// </summary>
     public static partial class DMContainer
     {
-        private static readonly object SyncRoot = new();
+        private static readonly object SyncRoot = new object();
         private static IServiceContainer Container = CreateDefaultContainer();
 
         // Self-registers IServiceResolver so that ViewManager(IServiceResolver) and other
@@ -49,7 +49,11 @@ namespace Dreamine.MVVM.Core
         /// <param name="container">The container to use for subsequent registrations and resolutions.</param>
         public static void SetContainer(IServiceContainer container)
         {
+#if NETSTANDARD2_1
+            if (container is null) throw new ArgumentNullException(nameof(container));
+#else
             ArgumentNullException.ThrowIfNull(container);
+#endif
 
             lock (SyncRoot)
             {
@@ -178,7 +182,11 @@ namespace Dreamine.MVVM.Core
         /// <returns>The resolved service instance.</returns>
         public static object Resolve(Type type)
         {
+#if NETSTANDARD2_1
+            if (type is null) throw new ArgumentNullException(nameof(type));
+#else
             ArgumentNullException.ThrowIfNull(type);
+#endif
 
             lock (SyncRoot)
             {
@@ -244,7 +252,11 @@ namespace Dreamine.MVVM.Core
         /// <returns>True if the service type is registered; otherwise false.</returns>
         public static bool IsRegistered(Type serviceType)
         {
+#if NETSTANDARD2_1
+            if (serviceType is null) throw new ArgumentNullException(nameof(serviceType));
+#else
             ArgumentNullException.ThrowIfNull(serviceType);
+#endif
 
             lock (SyncRoot)
             {

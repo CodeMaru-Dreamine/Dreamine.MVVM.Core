@@ -61,7 +61,7 @@ public sealed class ReplacementLifetimeTests
             case "singleton type": container.RegisterSingleton<IListener, Listener>(); break;
             case "transient type": container.Register<IListener, Listener>(); break;
             case "factory": container.Register<IListener>(() => new Listener(publisher)); break;
-            default: throw new ArgumentException(nameof(replacement));
+            default: throw new ArgumentOutOfRangeException(nameof(replacement), replacement, "Unknown registration mode.");
         }
 
         var current = Assert.IsType<Listener>(container.Resolve<IListener>());

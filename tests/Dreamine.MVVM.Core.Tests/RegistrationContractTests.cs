@@ -1,3 +1,4 @@
+using System.Reflection;
 using Dreamine.MVVM.Core.AutoRegistration;
 using Dreamine.MVVM.Core.DependencyInjection;
 using Xunit;
@@ -23,7 +24,13 @@ public sealed class RegistrationContractTests
             Assert.Same(seed, isolated.Resolve<AutoRegistrationTests.CustomerModel>());
             Assert.True(isolated.IsRegistered(typeof(AutoRegistrationTests.CustomerEvent)));
             Assert.False(DMContainer.IsRegistered<AutoRegistrationTests.CustomerEvent>());
-            DMContainer.AutoRegisterAll(root);
+            // The deprecated facade must remain a public static entry point for existing binaries.
+            var legacy = typeof(DMContainer).GetMethod(nameof(DMContainer.AutoRegisterAll), new[] { typeof(Assembly) });
+            Assert.NotNull(legacy);
+            Assert.True(legacy.IsStatic);
+            Assert.NotNull(legacy.GetCustomAttribute<ObsoleteAttribute>());
+            legacy.CreateDelegate<Action<Assembly>>()(root);
+            Assert.True(DMContainer.IsRegistered<AutoRegistrationTests.CustomerEvent>());
             DreamineAutoRegistrar.RegisterAll(root);
             Assert.True(DMContainer.IsRegistered<AutoRegistrationTests.CustomerEvent>());
             Assert.NotSame(seed, DMContainer.Resolve<AutoRegistrationTests.CustomerModel>());

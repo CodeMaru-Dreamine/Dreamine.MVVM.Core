@@ -255,9 +255,13 @@ namespace Dreamine.MVVM.Core.DependencyInjection
             }
         }
 
+        // Preserve the short ObjectName for normal calls and reentrant shutdown.
+        private static ObjectDisposedException ClosedContainerError() =>
+            new ObjectDisposedException(nameof(DreamineContainer));
+
         private void ThrowIfDisposed()
         {
-            if (_disposed) throw new ObjectDisposedException(nameof(DreamineContainer));
+            if (_disposed) throw ClosedContainerError();
         }
 
         private object ResolveCore(Type serviceType)
@@ -301,7 +305,7 @@ namespace Dreamine.MVVM.Core.DependencyInjection
                 // Monitor locks allow a constructor to shut down this registry on the same thread.
                 if (_disposed)
                 {
-                    var closed = new ObjectDisposedException(nameof(DreamineContainer));
+                    var closed = ClosedContainerError();
                     try { (instance as IDisposable)?.Dispose(); }
                     catch (Exception cleanup) { throw new AggregateException(closed, cleanup); }
                     throw closed;
@@ -367,10 +371,14 @@ namespace Dreamine.MVVM.Core.DependencyInjection
                 _descriptors.Clear();
             }
 
-            if (toDispose is null) return;
+            // Dispose user code outside the registry lock, after detaching ownership.
+            if (toDispose != null) ReleaseSingletons(toDispose);
+        }
 
+        private static void ReleaseSingletons(HashSet<IDisposable> owned)
+        {
             List<Exception>? errors = null;
-            foreach (IDisposable disposable in toDispose)
+            foreach (IDisposable disposable in owned)
             {
                 try { disposable.Dispose(); }
                 catch (Exception failure) { (errors ??= new List<Exception>()).Add(failure); }

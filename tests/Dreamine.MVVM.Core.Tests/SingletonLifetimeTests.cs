@@ -101,7 +101,8 @@ public sealed class SingletonLifetimeTests
     {
         var container = new DreamineContainer();
         container.Dispose();
-        Assert.Throws<ObjectDisposedException>(() => container.Resolve<object>());
+        var error = Assert.Throws<ObjectDisposedException>(() => container.Resolve<object>());
+        Assert.Equal(nameof(DreamineContainer), error.ObjectName);
         Assert.False(container.TryResolve<object>(out var result));
         Assert.Null(result);
     }

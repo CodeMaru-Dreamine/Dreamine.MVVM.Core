@@ -59,7 +59,7 @@ flowchart LR
 
 ### Upgrade and release notes
 
-Shutdown releases each owned disposable singleton once by reference, including explicitly registered instances. Closing a registry stops new registrations and resolutions. The caller owns transient results. The static facade publishes a fresh registry before resetting its predecessor.
+Shutdown releases each owned disposable singleton once by reference, including explicitly registered instances. Closing a registry stops new registrations and resolutions. The caller owns transient results. Use `DMContainer.Reset()` to install a fresh default and then dispose the previous container if it implements IDisposable. `SetContainer` only changes the active reference. The host owns the lifetime of the displaced container.
 
 Replacing a registration changes future lookups. Existing consumers can keep using the previous instance. The container keeps each owned disposable singleton until shutdown, even after its last key is replaced. For services replaced on every screen, use a short-lived container or a caller-owned transient and end its lifetime with the screen.
 
@@ -120,8 +120,8 @@ Dreamine.MVVM.Core uses explicit lifetime behavior.
 | `RegisterSingleton<TImplementation>()` | Singleton | Creates and caches one instance on first resolve. |
 | `RegisterSingleton<TService, TImplementation>()` | Singleton | Abstraction-to-implementation singleton mapping. |
 | `AutoRegisterAll(Assembly)` | Singleton for matched types | Preserves Dreamine auto-registration behavior. |
-| `DMContainer.Reset()` | Static facade reset | Replaces the global container with an empty `DreamineContainer`. |
-| `DMContainer.SetContainer(IServiceContainer)` | Static facade replacement | Allows tests or hosts to provide an isolated container. |
+| `DMContainer.Reset()` | Static facade reset | Installs a new default and then disposes the previous container when supported. |
+| `DMContainer.SetContainer(IServiceContainer)` | Static facade replacement | Changes the active container. Keep the previous one for restoration or release it when all users have finished. |
 
 > Important: auto-registered types are registered as singleton services by default. This keeps automatically discovered ViewModels, Models, Events, and Managers stable across repeated resolution unless the application explicitly registers another lifetime.
 
@@ -246,8 +246,32 @@ DMContainer.Reset();
 
 ### Replace the static facade container
 
+Only swap the process-wide facade while your host has exclusive access. The example restores the previous container even if resolution fails. The local container is disposed after the restoration. Prefer a local instance without a global swap for concurrent tests.
+
 ```csharp
-DMContainer.SetContainer(new DreamineContainer());
+using Dreamine.MVVM.Core;
+using Dreamine.MVVM.Core.DependencyInjection;
+using Dreamine.MVVM.Interfaces.DependencyInjection;
+
+internal static class IsolatedHost
+{
+    internal static bool Check()
+    {
+        var previous = (IServiceContainer)DMContainer.GetResolver();
+        using var local = new DreamineContainer();
+        DMContainer.SetContainer(local);
+        try
+        {
+            var state = new object();
+            DMContainer.RegisterSingleton(state);
+            return ReferenceEquals(state, DMContainer.Resolve<object>());
+        }
+        finally
+        {
+            DMContainer.SetContainer(previous);
+        }
+    }
+}
 ```
 
 ---

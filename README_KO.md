@@ -59,7 +59,7 @@ flowchart LR
 
 ### 업그레이드와 변경 사항
 
-종료 시 소유한 싱글턴 중 IDisposable을 구현한 객체를 참조별로 한 번 해제합니다. 명시적으로 등록한 인스턴스도 포함합니다. 종료된 컨테이너는 등록과 생성을 거부합니다. 일시 객체는 호출자가 정리합니다. 정적 파사드는 새 컨테이너로 교체한 후 이전 컨테이너를 정리합니다.
+종료 시 소유한 싱글턴 중 IDisposable을 구현한 객체를 참조별로 한 번 해제합니다. 명시적으로 등록한 인스턴스도 포함합니다. 종료된 컨테이너는 등록과 생성을 거부합니다. 일시 객체는 호출자가 정리합니다. `DMContainer.Reset()`은 새 기본 컨테이너를 먼저 연결하고 이전 컨테이너가 IDisposable을 구현하면 해제합니다. `SetContainer`는 활성 참조만 교체합니다. 이전 컨테이너의 수명은 호스트가 관리합니다.
 
 같은 키에 다시 등록하면 이후 조회부터 새 서비스를 사용합니다. 기존 소비자가 이전 객체를 계속 사용할 수 있도록 컨테이너는 마지막 키가 교체된 뒤에도 소유한 IDisposable 싱글턴을 종료 시까지 보관합니다. 화면마다 새 서비스를 쓴다면 화면 수명에 맞춘 별도 컨테이너 또는 호출자가 종료하는 일시 객체를 사용하세요.
 
@@ -120,8 +120,8 @@ Dreamine.MVVM.Core는 명시적인 서비스 수명 정책을 사용합니다.
 | `RegisterSingleton<TImplementation>()` | Singleton | 최초 해석 시 한 번 생성하고 캐싱합니다. |
 | `RegisterSingleton<TService, TImplementation>()` | Singleton | 추상화와 구현체를 싱글턴으로 매핑합니다. |
 | `AutoRegisterAll(Assembly)` | 자동 등록 대상 Singleton | Dreamine 자동 등록 동작을 유지합니다. |
-| `DMContainer.Reset()` | 정적 Facade 초기화 | 전역 Container를 빈 `DreamineContainer`로 교체합니다. |
-| `DMContainer.SetContainer(IServiceContainer)` | 정적 Facade 교체 | 테스트 또는 Host가 격리된 Container를 제공할 수 있습니다. |
+| `DMContainer.Reset()` | 정적 Facade 초기화 | 새 기본 컨테이너를 연결한 후 이전 컨테이너가 IDisposable을 구현하면 해제합니다. |
+| `DMContainer.SetContainer(IServiceContainer)` | 정적 Facade 교체 | 활성 컨테이너를 교체합니다. 이전 객체를 복원하거나 모두 사용한 후 소유자가 해제합니다. |
 
 > 중요: 자동 등록된 타입은 기본적으로 Singleton으로 등록됩니다. 따라서 자동 발견된 ViewModel, Model, Event, Manager는 애플리케이션이 별도 수명으로 명시 등록하지 않는 한 반복 해석 시 동일 인스턴스를 유지합니다.
 
@@ -246,8 +246,32 @@ DMContainer.Reset();
 
 ### 정적 Facade Container 교체
 
+프로세스 전체의 정적 파사드는 호스트가 독점할 수 있을 때만 교체하세요. 아래 예제는 해석에 실패해도 기존 컨테이너를 복원한 뒤 지역 컨테이너를 해제합니다. 병렬 테스트에서는 전역 교체를 피하고 지역 인스턴스를 직접 사용하세요.
+
 ```csharp
-DMContainer.SetContainer(new DreamineContainer());
+using Dreamine.MVVM.Core;
+using Dreamine.MVVM.Core.DependencyInjection;
+using Dreamine.MVVM.Interfaces.DependencyInjection;
+
+internal static class IsolatedHost
+{
+    internal static bool Check()
+    {
+        var previous = (IServiceContainer)DMContainer.GetResolver();
+        using var local = new DreamineContainer();
+        DMContainer.SetContainer(local);
+        try
+        {
+            var state = new object();
+            DMContainer.RegisterSingleton(state);
+            return ReferenceEquals(state, DMContainer.Resolve<object>());
+        }
+        finally
+        {
+            DMContainer.SetContainer(previous);
+        }
+    }
+}
 ```
 
 ---
